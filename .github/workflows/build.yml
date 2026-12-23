@@ -1,0 +1,50 @@
+# Builds the container image, checks it and sends it to Docker Hub.
+# In GitHub: Settings > Secrets and variables > Actions needs the secrets
+# DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (access token with Read & Write).
+name: Build Docker Image
+on:
+  workflow_run:  # after a push to main, once the tests are finished
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/flower-web
+  COMMIT: ${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  build:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest  # Docker is installed
+    timeout-minutes: 30
+    steps:
+      - name: Clone repo in runner
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}  # exactly the code that was tested
+
+      - name: Build container image
+        run: docker build -t "$IMAGE:latest" -t "$IMAGE:$COMMIT" .
+
+      - name: Check that the container recognizes a sunflower
+        run: |
+          docker run -d --name web -p 8000:8000 --memory=4g --cpus=2 "$IMAGE"
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8000/health
+          curl -fsS -F file=@tests/data/sunflower.jpg http://localhost:8000/predict | tee answer.json
+          grep -q '"flower":"sunflowers"' answer.json
+
+      - name: Show the container log
+        if: failure()
+        run: docker logs web
+
+      - name: Docker Hub login
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push container to Docker Hub
+        run: docker push --all-tags "$IMAGE"
