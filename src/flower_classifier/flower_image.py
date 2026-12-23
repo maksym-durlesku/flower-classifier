@@ -18,11 +18,14 @@ def decode_image(data: bytes) -> np.ndarray:
     Raises:
         ValueError: If the content is not a readable image.
     """
-    image = None
-    if data:
+    if not data:
+        raise ValueError("Not a readable image")
+    try:
         image = cv2.imdecode(
             np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR
         )
+    except cv2.error as error:
+        raise ValueError("Not a readable image, or too large") from error
     if image is None:
         raise ValueError("Not a readable image")
     # OpenCV reads colors as BGR, but the model is trained on RGB.

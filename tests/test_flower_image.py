@@ -1,5 +1,8 @@
 """Tests for reading and resizing photos."""
 
+import struct
+import zlib
+
 import cv2
 import numpy as np
 import pytest
@@ -22,6 +25,25 @@ def test_colors_are_in_rgb_order():
 def test_other_content_is_rejected(data):
     """Empty and unknown files give a clear error."""
     with pytest.raises(ValueError, match="Not a readable image"):
+        flower_image.decode_image(data)
+
+
+def test_huge_image_in_a_small_file_is_rejected():
+    """The size in the file header is checked before memory is used."""
+    def chunk(name, content):
+        """Create one part of a PNG file."""
+        return (
+            struct.pack(">I", len(content)) + name + content
+            + struct.pack(">I", zlib.crc32(name + content))
+        )
+
+    size = struct.pack(">IIBBBBB", 40000, 40000, 8, 2, 0, 0, 0)
+    data = (
+        b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", size)
+        + chunk(b"IDAT", zlib.compress(b"")) + chunk(b"IEND", b"")
+    )
+
+    with pytest.raises(ValueError, match="too large"):
         flower_image.decode_image(data)
 
 
