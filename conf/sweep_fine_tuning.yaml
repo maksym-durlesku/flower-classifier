@@ -1,0 +1,17 @@
+# Compare settings for the second training phase with a grid search:
+#   python -m flower_classifier.flower_model --config-name=sweep_fine_tuning
+#
+# Every combination is trained, which takes several minutes each.
+defaults:
+  - config
+  - _self_
+
+mlflow:
+  run_name: sweep_fine_tuning
+
+hydra:
+  mode: MULTIRUN
+  sweeper:
+    params:
+      fine_tuning.learning_rate: 0.00001,0.00005
+      fine_tuning.unfrozen_layers: 30,60

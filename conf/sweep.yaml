@@ -1,0 +1,31 @@
+# Search for good settings of the new layers with Optuna:
+#   python -m flower_classifier.flower_model --config-name=sweep
+#
+# Fine-tuning is skipped here, so one trial takes seconds instead of minutes.
+defaults:
+  - config
+  - _self_
+  - override hydra/sweeper: optuna
+
+fine_tuning:
+  epochs: 0
+mlflow:
+  run_name: sweep_head
+  log_model: false
+
+hydra:
+  mode: MULTIRUN
+  sweeper:
+    study_name: flower-head
+    direction: maximize  # the validation accuracy returned by main()
+    n_trials: 30
+    n_jobs: 1
+    sampler:
+      # Tree-structured Parzen Estimator: uses the results of earlier trials
+      # to choose promising values for the next one
+      _target_: optuna.samplers.TPESampler
+      seed: ${seed}
+    params:
+      model.optimizer.learning_rate: tag(log, interval(0.0001, 0.01))
+      model.dropout: interval(0.1, 0.6)
+      model.dense_units: choice([128], [256], [512], [256, 128])
