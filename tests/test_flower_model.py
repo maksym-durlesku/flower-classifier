@@ -173,4 +173,4 @@ def test_main_records_the_whole_run(prepared_config):
     epochs = client.get_metric_history(run.info.run_id, "epoch_val_loss")
     assert [metric.step for metric in epochs] == [1, 2]
     model = mlflow.tensorflow.load_model(f"runs:/{run.info.run_id}/model")
-    assert model.output_shape == (None, 5)
+    assert model.output_shape == (None, 2)

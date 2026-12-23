@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flower Classifier</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css').path }}">
+  <script src="{{ url_for('static', path='app.js').path }}" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Which flower is this?</h1>
+    <p>Upload a photo with one of these flowers: {{ class_names[:-1] | join(", ") }} or {{ class_names[-1] }}.</p>
+
+    <label id="drop" for="photo">
+      <img id="preview" alt="Your photo" hidden>
+      <span id="hint">Choose a photo or drop it here</span>
+      <small>JPEG, PNG or WebP, up to {{ max_upload_mb }} MB</small>
+    </label>
+    <input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
+
+    <p id="message" role="status"></p>
+    <section id="result" aria-live="polite" hidden>
+      <h2 id="flower"></h2>
+      <ul id="bars"></ul>
+    </section>
+
+    <footer>
+      The model only knows these {{ class_names | length }} flowers, so any other photo also gets
+      one of these names. It can be wrong, even when it looks certain.
+      <br>
+      Photos are not stored. Model {{ model_version }} · <a href="/docs">API</a>
+    </footer>
+  </main>
+</body>
+</html>

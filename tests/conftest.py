@@ -59,4 +59,5 @@ def prepared_config(config):
     """Load the configuration, with all three sets already on disk."""
     for split in ("train", "val", "test"):
         create_images(pathlib.Path(config.paths.processed_dir) / split)
+    config.model.num_classes = len(CLASS_NAMES)
     return config
