@@ -1,0 +1,48 @@
+# Runs the container from Docker Hub on Google Cloud Run.
+# Once in Google Cloud: activate the "Cloud Run Admin API" and create a service
+# account with the roles "Cloud Run Admin" and "Service Account User".
+# In GitHub: Settings > Secrets and variables > Actions needs the secret
+# GCP_CREDENTIALS with the JSON key of that service account.
+name: Deploy to Cloud Run
+on:
+  workflow_dispatch:  # only started manually (Actions tab > Run workflow)
+    inputs:
+      tag:
+        description: Image tag, latest or the id of an earlier commit
+        default: latest
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Clone repo in runner  # for the test photo
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_CREDENTIALS }}
+
+      - name: Deploy container from Docker Hub
+        id: deploy
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:  # project is taken from the service account key
+          service: flower-web
+          image: docker.io/${{ secrets.DOCKERHUB_USERNAME }}/flower-web:${{ inputs.tag }}
+          region: europe-west1
+          # At most 2 copies run at the same time, which limits the costs
+          flags: --port=8000 --memory=4Gi --cpu=2 --allow-unauthenticated --max-instances=2
+
+      - name: Check that the website recognizes a sunflower
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          curl -fsS --retry 10 --retry-delay 5 --retry-all-errors "$URL/health"
+          curl -fsS -F file=@tests/data/sunflower.jpg "$URL/predict" | tee answer.json
+          grep -q '"flower":"sunflowers"' answer.json
+          echo "The website is online: $URL" >> "$GITHUB_STEP_SUMMARY"
