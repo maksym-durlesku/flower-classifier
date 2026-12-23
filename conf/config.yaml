@@ -96,10 +96,15 @@ evaluation:
 # The published model on Hugging Face
 registry:
   repo_id: MaksymDurlesku/flower-classifier
-  version: v1.0  # a published version never changes, so increase it
+  # A published version never changes, so increase it for a new model. The
+  # MODEL_VERSION environment variable replaces it, for example in the cloud.
+  version: ${oc.env:MODEL_VERSION,v1.0}
   model_dir: models/flower-classifier
   private: false
   upload: false  # flower_publish only uploads when this is true
+
+web:
+  max_upload_mb: 10
 
 # Example test image that is classified after training
 sample:

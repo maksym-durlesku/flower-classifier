@@ -114,3 +114,28 @@ def test_model_and_metadata_are_loaded(tmp_path, monkeypatch):
     model, metadata = flower_registry.load_model(tmp_path)
 
     assert (model, metadata) == ("model.keras", {"version": "v1.0"})
+
+
+@pytest.mark.parametrize("present, downloads", [
+    (None, 1), ("v0.9", 1), ("v1.0", 0),
+])
+def test_model_is_only_downloaded_when_needed(
+    config, monkeypatch, present, downloads
+):
+    """A missing or different version is replaced by the configured one."""
+    calls = []
+    monkeypatch.setattr(
+        flower_registry, "download_model", lambda config: calls.append(1)
+    )
+    monkeypatch.setattr(
+        flower_registry, "load_model", lambda folder: ("model", {})
+    )
+    config.registry.version = "v1.0"
+    if present:
+        folder = pathlib.Path(config.registry.model_dir)
+        folder.mkdir(parents=True)
+        metadata = json.dumps({"version": present})
+        (folder / "metadata.json").write_text(metadata)
+
+    assert flower_registry.get_model(config) == ("model", {})
+    assert len(calls) == downloads

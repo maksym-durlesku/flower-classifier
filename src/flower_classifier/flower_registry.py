@@ -91,6 +91,25 @@ def download_model(config: DictConfig) -> pathlib.Path:
     ))
 
 
+def get_model(config: DictConfig) -> tuple[keras.Model, dict]:
+    """Load the configured version, and download it only when needed.
+
+    Args:
+        config: The project configuration.
+
+    Returns:
+        The model and its metadata, such as the class names.
+    """
+    metadata_file = pathlib.Path(config.registry.model_dir) / METADATA_FILE
+    version = None
+    if metadata_file.exists():
+        version = json.loads(metadata_file.read_text())["version"]
+    if version != config.registry.version:
+        logger.info("Downloading model %s", config.registry.version)
+        download_model(config)
+    return load_model(config.registry.model_dir)
+
+
 def load_model(model_dir: str | pathlib.Path) -> tuple[keras.Model, dict]:
     """Load a model that is ready to classify photos.
 
