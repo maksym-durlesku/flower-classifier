@@ -7,8 +7,21 @@
 MLOps project that classifies a flower photo as daisy, dandelion, roses,
 sunflowers or tulips, using transfer learning on MobileNetV2.
 
-> Work in progress. Everything runs locally and in a container, which GitHub
-> tests and builds. The website in the cloud follows.
+**Website:** <https://flower-web-596290221190.europe-west1.run.app>. It stops when
+nobody uses it, so the first visit can take a little longer.
+
+**Model:** <https://huggingface.co/MaksymDurlesku/flower-classifier>, 91.1%
+accuracy on photos it has never seen.
+
+```mermaid
+flowchart LR
+    photos["Photos<br>DVC"] --> training["Training and tuning<br>Hydra, Optuna, MLflow"]
+    training --> model["Published model<br>Hugging Face"]
+    code["Code<br>GitHub"] --> tests["Style check and tests<br>GitHub Actions"]
+    tests --> image["Container image<br>Docker Hub"]
+    model --> image
+    image --> website["Website<br>Google Cloud Run"]
+```
 
 ## Setup
 
@@ -42,6 +55,23 @@ Train the model. The run appears at <http://127.0.0.1:5001>:
 ```bash
 python -m flower_classifier.flower_model
 ```
+
+## Changes to the starter scripts
+
+The project started from two provided scripts, `flower_data.py` and
+`flower_model.py`. They are in the first commit. The main changes:
+
+| Starter script | Now |
+|----------------|-----|
+| Copies of a photo were made before the photos were divided, so variations of one photo could be in both sets | Photos are divided first, and only training photos get copies |
+| Training and validation set only | A separate test set for one final check |
+| Trained on RGB colors, but predicted with BGR: red and blue were swapped | One function reads every photo, for training and for predicting |
+| MobileNetV2 received pixel values from 0 to 255, but expects -1 to 1 | The scaling is a layer of the model |
+| Random rotation and crop | Also flip, zoom, brightness and contrast |
+| Always 10 epochs, with default settings | Dropout, early stopping, fine-tuning and tuned settings |
+| Copies saved as JPEG, which lowers the quality again | Saved as PNG |
+| Settings in the code | Settings in `conf/`, with Hydra |
+| The trained model was lost when the script ended | Every run is in MLflow, and the best model is published |
 
 ## Data
 
