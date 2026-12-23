@@ -1,0 +1,9 @@
+# @package _global_
+# One epoch with a small model: checks that training works, not its accuracy
+model:
+  epochs: 1
+  dense_units: [64]
+fine_tuning:
+  epochs: 0
+mlflow:
+  run_name: quick_test

@@ -1,0 +1,6 @@
+# @package _global_
+# Two dense layers instead of one
+model:
+  dense_units: [256, 64]
+mlflow:
+  run_name: deeper_head
