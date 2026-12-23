@@ -1,5 +1,7 @@
 # Flower Classifier
 
+[![Tests](https://github.com/maksym-durlesku/flower-classifier/actions/workflows/tests.yml/badge.svg)](https://github.com/maksym-durlesku/flower-classifier/actions/workflows/tests.yml)
+
 MLOps project that classifies a flower photo as daisy, dandelion, roses,
 sunflowers or tulips, using transfer learning on MobileNetV2.
 
@@ -277,6 +279,9 @@ pytest
 
 Tests use small generated images, so they need no dataset or internet access.
 Test coverage must stay at 75% or higher.
+
+GitHub Actions runs both commands after every push, see
+`.github/workflows/tests.yml`.
 
 ## Project structure
 
