@@ -2,12 +2,13 @@
 
 [![Tests](https://github.com/maksym-durlesku/flower-classifier/actions/workflows/tests.yml/badge.svg)](https://github.com/maksym-durlesku/flower-classifier/actions/workflows/tests.yml)
 [![Build Docker Image](https://github.com/maksym-durlesku/flower-classifier/actions/workflows/build.yml/badge.svg)](https://github.com/maksym-durlesku/flower-classifier/actions/workflows/build.yml)
+[![Security](https://github.com/maksym-durlesku/flower-classifier/actions/workflows/security.yml/badge.svg)](https://github.com/maksym-durlesku/flower-classifier/actions/workflows/security.yml)
 
 MLOps project that classifies a flower photo as daisy, dandelion, roses,
 sunflowers or tulips, using transfer learning on MobileNetV2.
 
-> Work in progress. Everything runs locally and in a container. The automatic
-> tests, builds and deployment follow.
+> Work in progress. Everything runs locally and in a container, which GitHub
+> tests and builds. The website in the cloud follows.
 
 ## Setup
 
@@ -289,13 +290,21 @@ GitHub Actions does the following, see `.github/workflows/`:
 |-------------|---------------------------------------|-------------------------------|
 | `tests.yml` | After every push                      | Code style, unit tests and coverage |
 | `build.yml` | After successful tests on `main`      | Builds the container image, lets it classify a photo of a sunflower, and pushes it to Docker Hub |
+| `deploy.yml` | By hand: Actions, Deploy to Cloud Run, Run workflow | Runs the image on Google Cloud Run and lets the website classify the same photo |
+| `security.yml` | After every push and every Monday | Looks for known security problems in the packages of the web app |
 
 An image is only published when the tests and the prediction are right. It gets
 the tag `latest` and the id of the commit, so an earlier version can always be
-used again.
+used again: enter that id as the tag when starting `deploy.yml`.
 
-`build.yml` needs two secrets in GitHub, under **Settings,
-Secrets and variables, Actions**: `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`.
+The workflows need three secrets in GitHub, under **Settings, Secrets and
+variables, Actions**:
+
+- `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`: an access token of Docker Hub with
+  the permissions Read & Write.
+- `GCP_CREDENTIALS`: the JSON key of a Google Cloud service account with the
+  roles Cloud Run Admin and Service Account User. The Cloud Run Admin API must be
+  active in that project.
 
 The test photo is by
 [Ally Aubry](https://www.flickr.com/photos/allyaubryphotography/2694860538/),
@@ -304,7 +313,7 @@ The test photo is by
 ## Project structure
 
 ```
-.github/workflows/       tests and container builds on GitHub
+.github/workflows/       tests, builds and deployment on GitHub
 conf/
     config.yaml          default paths and parameters
     sweep*.yaml          hyperparameter searches
