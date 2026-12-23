@@ -3,8 +3,8 @@
 MLOps project that classifies a flower photo as daisy, dandelion, roses,
 sunflowers or tulips, using transfer learning on MobileNetV2.
 
-> Work in progress. The data, training and model registry are ready. The web app
-> and deployment follow.
+> Work in progress. The data, training, model registry and web app are ready. The
+> container and deployment follow.
 
 ## Setup
 
@@ -177,6 +177,40 @@ Download the configured version, for example on another computer:
 python -m flower_classifier.flower_registry
 ```
 
+## Web app
+
+Start the web app and open <http://127.0.0.1:8000>:
+
+```bash
+uvicorn flower_classifier.flower_web:app --port 8000
+```
+
+Training is not needed for this. The app downloads the configured model from
+Hugging Face when it is not in `models/flower-classifier` yet. Add `--reload`
+during development to restart after every change.
+
+| Address    | Purpose                                                     |
+|------------|-------------------------------------------------------------|
+| `/`        | Page to upload a photo and see the predicted flower         |
+| `/predict` | The same prediction for other programs, as JSON             |
+| `/health`  | Shows that the app works, and the model version             |
+| `/metrics` | Number of predictions and refused files, probability and duration, for Prometheus |
+| `/docs`    | Documentation of the API, made by FastAPI                   |
+
+```bash
+curl -F "file=@photo.jpg" http://127.0.0.1:8000/predict
+```
+
+- **Another model:** set the environment variable `MODEL_VERSION`, for example
+  to `v1.1`. The code does not change. Class names and image size come with the
+  model.
+- **Safe start:** the app only starts when the model is loaded and has made a
+  test prediction, so a broken version does not reach visitors.
+- **Uploads:** files over 10 MB, huge images and other file types are refused
+  with a clear message. Photos are not stored.
+- **Logging:** every prediction is logged as one line of JSON, without the photo
+  or its file name.
+
 ## Experiment tracking
 
 Every run is stored in MLflow with:
@@ -244,6 +278,8 @@ src/flower_classifier/
     model_card.md        template of the model card
     flower_plots.py      learning curves and confusion matrix
     flower_tracking.py   record runs in MLflow
+    flower_web.py        web app
+    templates/, static/  page, style and script of the web app
 tests/                   unit tests
 requirements.txt         packages to run the application
 requirements-train.txt   extra packages to prepare data and train
