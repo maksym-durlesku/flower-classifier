@@ -1,6 +1,7 @@
 # Flower Classifier
 
 [![Tests](https://github.com/maksym-durlesku/flower-classifier/actions/workflows/tests.yml/badge.svg)](https://github.com/maksym-durlesku/flower-classifier/actions/workflows/tests.yml)
+[![Build Docker Image](https://github.com/maksym-durlesku/flower-classifier/actions/workflows/build.yml/badge.svg)](https://github.com/maksym-durlesku/flower-classifier/actions/workflows/build.yml)
 
 MLOps project that classifies a flower photo as daisy, dandelion, roses,
 sunflowers or tulips, using transfer learning on MobileNetV2.
@@ -280,12 +281,30 @@ pytest
 Tests use small generated images, so they need no dataset or internet access.
 Test coverage must stay at 75% or higher.
 
-GitHub Actions runs both commands after every push, see
-`.github/workflows/tests.yml`.
+## Automation
+
+GitHub Actions does the following, see `.github/workflows/`:
+
+| Workflow    | When                                  | What                          |
+|-------------|---------------------------------------|-------------------------------|
+| `tests.yml` | After every push                      | Code style, unit tests and coverage |
+| `build.yml` | After successful tests on `main`      | Builds the container image, lets it classify a photo of a sunflower, and pushes it to Docker Hub |
+
+An image is only published when the tests and the prediction are right. It gets
+the tag `latest` and the id of the commit, so an earlier version can always be
+used again.
+
+`build.yml` needs two secrets in GitHub, under **Settings,
+Secrets and variables, Actions**: `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`.
+
+The test photo is by
+[Ally Aubry](https://www.flickr.com/photos/allyaubryphotography/2694860538/),
+[CC BY 2.0](https://creativecommons.org/licenses/by/2.0/).
 
 ## Project structure
 
 ```
+.github/workflows/       tests and container builds on GitHub
 conf/
     config.yaml          default paths and parameters
     sweep*.yaml          hyperparameter searches
