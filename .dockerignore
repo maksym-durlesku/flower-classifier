@@ -1,0 +1,20 @@
+# Leave everything out, except what the web app needs. This keeps photos,
+# training runs and secrets out of the image.
+*
+!requirements.txt
+
+!conf
+conf/*
+!conf/config.yaml
+
+!src
+src/*
+!src/flower_classifier
+src/flower_classifier/*
+!src/flower_classifier/__init__.py
+!src/flower_classifier/flower_image.py
+!src/flower_classifier/flower_predict.py
+!src/flower_classifier/flower_registry.py
+!src/flower_classifier/flower_web.py
+!src/flower_classifier/static
+!src/flower_classifier/templates

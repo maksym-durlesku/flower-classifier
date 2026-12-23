@@ -84,7 +84,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     model, metadata = flower_registry.get_model(config)
     # The first prediction is slow, so do it now with an empty photo.
     size = metadata["image_height"], metadata["image_width"]
-    model.predict(np.zeros((1, *size, 3), dtype=np.float32), verbose=0)
+    model.predict(np.zeros((1, *size, 3), dtype=np.uint8), verbose=0)
 
     app.state.model = model
     app.state.metadata = metadata
