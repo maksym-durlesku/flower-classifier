@@ -1,0 +1,252 @@
+# Flower Classifier
+
+MLOps project that classifies a flower photo as daisy, dandelion, roses,
+sunflowers or tulips, using transfer learning on MobileNetV2.
+
+> Work in progress. The data, training and model registry are ready. The web app
+> and deployment follow.
+
+## Setup
+
+Requires Python 3.13.
+
+```bash
+python3.13 -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
+pip install -r requirements-test.txt
+pip install -e .
+```
+
+## Usage
+
+Run the commands from the project folder.
+
+Download the photos and build the dataset:
+
+```bash
+python -m flower_classifier.flower_data
+```
+
+Start the MLflow server in a second terminal and leave it running:
+
+```bash
+mlflow ui --port 5001
+```
+
+Train the model. The run appears at <http://127.0.0.1:5001>:
+
+```bash
+python -m flower_classifier.flower_model
+```
+
+## Data
+
+The dataset is TensorFlow's `flower_photos`: 3,670 photos from Flickr in five
+classes, licensed under [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/).
+The photographers are listed in `data/raw/flower_photos/LICENSE.txt`. Three
+exact duplicates are dropped and the rest is divided per class:
+
+| Set   | Original photos | Augmented copies | Used for                    |
+|-------|-----------------|------------------|-----------------------------|
+| train | 2,568           | 12,840           | training                    |
+| val   | 551             | 0                | choosing the best settings  |
+| test  | 548             | 0                | one final check of accuracy |
+
+The photos are divided **before** augmentation. Otherwise variations of the
+same photo would be in both the training and the test set, and the accuracy
+would look better than it is.
+
+Every training photo gets five copies with a random flip, rotation, zoom, crop,
+brightness and contrast. The images are saved as PNG: saving a JPEG again would
+lower the quality compared to the photos that users upload.
+
+The data is versioned with [DVC](https://dvc.org). Git only stores the small
+`data/*.dvc` files; the images are in a local DVC remote, the folder
+`mlops-dvc-storage` next to the project. After changing the data:
+
+```bash
+dvc add data/raw data/processed
+dvc push
+```
+
+Get the images that belong to the current version of the code:
+
+```bash
+dvc pull
+```
+
+Without access to the DVC remote, run `python -m flower_classifier.flower_data`
+to build the dataset again.
+
+## Model and training
+
+The model is MobileNetV2, pretrained on ImageNet, with new layers on top.
+Training has two phases:
+
+1. The pretrained part is frozen and only the new layers are trained. The
+   output of the frozen part is calculated once for all images, which makes
+   the epochs in this phase very fast.
+2. Fine-tuning: the last 60 layers of MobileNetV2 are also adjusted, with a
+   very low learning rate.
+
+Both phases stop early when the validation accuracy no longer improves, and
+keep the weights of the best epoch.
+
+Pixel scaling is a layer of the model itself, so a prediction always uses the
+same preprocessing as the training.
+
+## Hyperparameter tuning
+
+The settings in `conf/config.yaml` were chosen in two steps, always by the
+accuracy on the validation set. Every trial is stored in MLflow.
+
+1. **New layers, with Optuna.** 30 trials for the learning rate, the dropout
+   and the layer sizes. Optuna's TPE sampler learns from earlier trials which
+   values are promising. Fine-tuning is skipped, so a trial takes about 10
+   seconds.
+
+   ```bash
+   python -m flower_classifier.flower_model --config-name=sweep
+   ```
+
+2. **Fine-tuning, with a grid search.** Four combinations of learning rate and
+   number of unfrozen layers. This takes about half an hour.
+
+   ```bash
+   python -m flower_classifier.flower_model --config-name=sweep_fine_tuning
+   ```
+
+## Evaluation
+
+The run with the best validation accuracy is checked on the test set:
+
+```bash
+python -m flower_classifier.flower_evaluate
+```
+
+This adds to the MLflow run: the accuracy with a 95% confidence interval,
+precision, recall and F1 score per class, the confusion matrix, and the photos
+that were classified wrong with the most confidence. Add
+`evaluation.run_id=<id>` to check another run.
+
+The test set is not used for any choice. Otherwise the result would be too
+optimistic.
+
+### Results
+
+| Set        | Photos | Accuracy | F1 score |
+|------------|--------|----------|----------|
+| Validation | 551    | 92.4%    | 0.92     |
+| **Test**   | 548    | **91.1%** | **0.91** |
+
+The 95% confidence interval of the test accuracy is 88.4% to 93.2%. Validation
+is slightly higher because the settings were chosen on that set.
+
+| Class      | Precision | Recall | F1 score |
+|------------|-----------|--------|----------|
+| daisy      | 0.94      | 0.93   | 0.93     |
+| dandelion  | 0.93      | 0.93   | 0.93     |
+| roses      | 0.88      | 0.92   | 0.90     |
+| sunflowers | 0.90      | 0.90   | 0.90     |
+| tulips     | 0.91      | 0.87   | 0.89     |
+
+## Model registry
+
+The best model is shared on the [Hugging Face Hub](https://huggingface.co).
+Every version has a tag, such as `v1.0`, and never changes. Set the repository
+and version in `conf/config.yaml` under `registry`.
+
+Build the folder `models/flower-classifier` without uploading anything:
+
+```bash
+python -m flower_classifier.flower_publish
+```
+
+It contains the model without its training state, `metadata.json` (class names,
+image size, test results, MLflow run and dataset version), a model card and the
+confusion matrix. Log in once with a write token, then publish:
+
+```bash
+hf auth login
+python -m flower_classifier.flower_publish registry.upload=true
+```
+
+Download the configured version, for example on another computer:
+
+```bash
+python -m flower_classifier.flower_registry
+```
+
+## Experiment tracking
+
+Every run is stored in MLflow with:
+
+- all settings, and the DVC checksum of the dataset;
+- loss and accuracy per epoch, validation accuracy and F1 score;
+- plots of the learning curves and the confusion matrix;
+- the trained model, including its class names.
+
+Port 5001 is used because macOS often occupies MLflow's default port 5000. To
+use another port, change `mlflow.tracking_uri` in `conf/config.yaml`. MLflow
+sends anonymous usage statistics; set `MLFLOW_DISABLE_TELEMETRY=true` to turn
+that off.
+
+## Configuration
+
+All paths and parameters are in `conf/config.yaml`, managed with
+[Hydra](https://hydra.cc). Change a value for one run on the command line:
+
+```bash
+python -m flower_classifier.flower_model model.epochs=5
+```
+
+Or use a set of changes from `conf/experiment/`:
+
+```bash
+python -m flower_classifier.flower_model +experiment=quick_test
+```
+
+| Experiment    | Purpose                                             |
+|---------------|-----------------------------------------------------|
+| `quick_test`  | One epoch with a small model, to check that it runs |
+| `deeper_head` | Two dense layers instead of one                     |
+
+Add `--cfg job` to print the resulting configuration without running anything.
+Hydra saves the log and configuration of every run in `outputs/`.
+
+## Tests and code style
+
+```bash
+flake8 src tests
+pytest
+```
+
+Tests use small generated images, so they need no dataset or internet access.
+Test coverage must stay at 75% or higher.
+
+## Project structure
+
+```
+conf/
+    config.yaml          default paths and parameters
+    sweep*.yaml          hyperparameter searches
+    experiment/          one YAML file per experiment
+models/                  published model (on Hugging Face, not in Git)
+data/                    images (in DVC) and their .dvc files (in Git)
+src/flower_classifier/
+    flower_data.py       download, split, augment and load the dataset
+    flower_model.py      build, train and evaluate the model
+    flower_evaluate.py   check the best model on the test set
+    flower_image.py      read, resize and save photos
+    flower_predict.py    classify a single photo
+    flower_publish.py    prepare the best model for Hugging Face
+    flower_registry.py   upload, download and load the published model
+    model_card.md        template of the model card
+    flower_plots.py      learning curves and confusion matrix
+    flower_tracking.py   record runs in MLflow
+tests/                   unit tests
+requirements.txt         packages to run the application
+requirements-train.txt   extra packages to prepare data and train
+requirements-test.txt    extra packages for development and testing
+pyproject.toml           project metadata and pytest settings
+```
