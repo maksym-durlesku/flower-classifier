@@ -1,0 +1,107 @@
+# Default configuration. Override any value on the command line, for example:
+#   python -m flower_classifier.flower_model model.epochs=5
+# or with an experiment file from conf/experiment:
+#   python -m flower_classifier.flower_model +experiment=quick_test
+
+seed: 123
+
+# Relative paths start from the folder where the command is run
+paths:
+  data_dir: data
+  raw_dir: ${paths.data_dir}/raw
+  processed_dir: ${paths.data_dir}/processed
+
+data:
+  url: https://storage.googleapis.com/download.tensorflow.org/example_images/flower_photos.tgz
+  name: flower_photos
+  image_height: 180
+  image_width: 180
+  batch_size: 32
+  # Share of the original photos in each set, chosen before augmentation
+  splits:
+    train: 0.7
+    val: 0.15
+    test: 0.15
+
+# Applied to the training photos only
+augmentation:
+  copies_per_image: 5
+  flip_mode: horizontal
+  # Images are first resized this many pixels larger than the target size, so
+  # the random crop has room to move
+  crop_margin: 20
+  # Fraction of a full turn: 0.2 means up to 72 degrees either way
+  rotation_factor: 0.2
+  # Zoom in or out by at most this fraction
+  zoom_factor: 0.2
+  brightness_factor: 0.2
+  contrast_factor: 0.2
+
+# dense_units, dropout and learning_rate were found with conf/sweep.yaml
+model:
+  num_classes: 5
+  dense_units: [512]
+  activation: relu
+  output_activation: softmax
+  dropout: 0.18
+  epochs: 30
+  loss: sparse_categorical_crossentropy
+  metrics: [accuracy]
+  # MobileNetV2 expects pixels between -1 and 1 instead of 0 and 255. This is a
+  # layer of the model, so it can not be forgotten when predicting.
+  preprocessing:
+    _target_: tensorflow.keras.layers.Rescaling
+    scale: 0.00784313725490196  # 1 / 127.5
+    offset: -1
+  backbone:
+    _target_: tensorflow.keras.applications.MobileNetV2
+    include_top: false
+    pooling: avg
+    weights: imagenet
+  optimizer:
+    _target_: tensorflow.keras.optimizers.Adam
+    learning_rate: 0.0002
+
+# Stops when the validation accuracy no longer improves, and keeps the best
+# weights. Hyperparameters are compared by the same metric.
+early_stopping:
+  _target_: tensorflow.keras.callbacks.EarlyStopping
+  monitor: val_accuracy
+  mode: max
+  patience: 5
+  restore_best_weights: true
+
+# Second training phase: also adjust the last backbone layers, in small steps.
+# Set epochs to 0 to skip it.
+fine_tuning:
+  epochs: 10
+  patience: 3  # replaces early_stopping.patience, as epochs are slow here
+  # Found with conf/sweep_fine_tuning.yaml
+  unfrozen_layers: 60
+  learning_rate: 0.00005
+
+# Start the server first: mlflow ui --port 5001
+mlflow:
+  tracking_uri: http://127.0.0.1:5001
+  experiment_name: flower-classifier
+  run_name: null  # null lets MLflow make up a name
+  log_model: true
+
+# Final check of one model on the test set
+evaluation:
+  # null selects the run with the best validation accuracy
+  run_id: null
+  shown_mistakes: 12
+
+# The published model on Hugging Face
+registry:
+  repo_id: MaksymDurlesku/flower-classifier
+  version: v1.0  # a published version never changes, so increase it
+  model_dir: models/flower-classifier
+  private: false
+  upload: false  # flower_publish only uploads when this is true
+
+# Example test image that is classified after training
+sample:
+  class_name: sunflowers
+  index: 1
