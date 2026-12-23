@@ -3,8 +3,8 @@
 MLOps project that classifies a flower photo as daisy, dandelion, roses,
 sunflowers or tulips, using transfer learning on MobileNetV2.
 
-> Work in progress. The data, training, model registry and web app are ready. The
-> container and deployment follow.
+> Work in progress. Everything runs locally and in a container. The automatic
+> tests, builds and deployment follow.
 
 ## Setup
 
@@ -211,6 +211,26 @@ curl -F "file=@photo.jpg" http://127.0.0.1:8000/predict
 - **Logging:** every prediction is logged as one line of JSON, without the photo
   or its file name.
 
+## Docker
+
+Build an image with the web app and the model, and run it:
+
+```bash
+docker build -t flower-web .
+docker run --rm -p 8000:8000 flower-web
+```
+
+Then open <http://127.0.0.1:8000>. Python and the packages are not needed on
+the computer itself. Run another published model with
+`-e MODEL_VERSION=v1.1`; it is downloaded when the container starts.
+
+- The image is built in two stages from `python:3.13-slim`, and the packages
+  are installed before the code is copied, so a code change does not install
+  them again.
+- `.dockerignore` only lets the files of the web app through. Photos, training
+  code and secrets stay out of the image.
+- The app runs without administrator rights, and Docker checks `/health`.
+
 ## Experiment tracking
 
 Every run is stored in MLflow with:
@@ -281,6 +301,7 @@ src/flower_classifier/
     flower_web.py        web app
     templates/, static/  page, style and script of the web app
 tests/                   unit tests
+Dockerfile               recipe for the container with the web app
 requirements.txt         packages to run the application
 requirements-train.txt   extra packages to prepare data and train
 requirements-test.txt    extra packages for development and testing
