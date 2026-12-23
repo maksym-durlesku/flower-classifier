@@ -1,0 +1,29 @@
+[project]
+name = "flower-classifier"
+version = "0.1.0"
+description = "MLOps project: classify flower photos with MobileNetV2."
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dynamic = ["dependencies"]
+
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+flower_classifier = ["model_card.md"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "--cov=flower_classifier --cov-report=term-missing"
+
+[tool.coverage.report]
+fail_under = 75
+exclude_also = ["if __name__ == .__main__.:"]

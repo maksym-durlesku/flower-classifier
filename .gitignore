@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+venv/
+
+# Test caches
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Hydra run logs
+outputs/
+multirun/
+
+# Local MLflow server
+mlflow.db
+mlruns/
+mlartifacts/
+
+# Model files, published on Hugging Face
+models/
+
+# Secrets: never commit keys or tokens
+.env
+.env.*
+!.env.example
+*credentials*.json
+*service-account*.json
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+
+# Course material, not part of the project
+MLOps_Rubric.pdf
